@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penjadwalan Ruang Rapat BLUD RSU Kota Banjar</title>
+    <!-- Tailwind CSS CDN untuk styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200">
+    <div id="app-container" class="min-h-screen flex flex-col">
+        <header class="bg-gray-800 text-white p-4 shadow-lg sticky top-0 z-50">
+            <div class="container mx-auto flex items-center justify-between">
+                <h1 class="text-2xl font-bold">Penjadwalan Ruang Rapat BLUD RSU Kota Banjar</h1>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 012-2h10a2 2 0 012 2v10a2 2 0 01-2 2H7a2 2 0 01-2-2V8z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12h2" />
+                </svg>
+            </div>
+        </header>
+
+        <main class="container mx-auto p-4 flex-grow grid grid-cols-1 md:grid-cols-2 gap-8 my-8">
+            <div class="bg-gray-800 p-6 rounded-lg shadow-xl">
+                <h2 class="text-xl font-semibold mb-4 text-white">Tambah Jadwal Baru</h2>
+                <form id="schedule-form" class="space-y-4">
+                    <div>
+                        <label for="nama" class="block text-sm font-medium text-gray-400">Nama Pengguna</label>
+                        <input 
+                            type="text" id="nama" name="nama" required 
+                            class="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                        />
+                    </div>
+                    
+                    <div>
+                        <label for="ruangan" class="block text-sm font-medium text-gray-400">Pilih Ruang Rapat</label>
+                        <select 
+                            id="ruangan" name="ruangan" required 
+                            class="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                        >
+                            <option value="Ruang Edelweiss">Ruang Edelweiss</option>
+                            <option value="Ruang Zoom Cempaka">Ruang Zoom Cempaka</option>
+                            <option value="Ruang Aula Rawat Jalan">Ruang Aula Rawat Jalan</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="waktu-mulai" class="block text-sm font-medium text-gray-400">Waktu Mulai Rapat</label>
+                        <input 
+                            type="datetime-local" id="waktu-mulai" name="waktu-mulai" required 
+                            class="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                        />
+                    </div>
+
+                    <div>
+                        <label for="waktu-selesai" class="block text-sm font-medium text-gray-400">Waktu Selesai Rapat</label>
+                        <input 
+                            type="datetime-local" id="waktu-selesai" name="waktu-selesai" required 
+                            class="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                        />
+                    </div>
+
+                    <button type="submit" class="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-blue-700 transition-colors duration-300">
+                        Tambah Jadwal
+                    </button>
+                </form>
+            </div>
+
+            <div class="bg-gray-800 p-6 rounded-lg shadow-xl">
+                <h2 class="text-xl font-semibold mb-4 text-white">Jadwal yang Akan Datang</h2>
+                <div id="schedule-list" class="space-y-4">
+                    <!-- Jadwal akan dimuat di sini oleh JavaScript -->
+                </div>
+            </div>
+        </main>
+
+        <footer class="bg-gray-800 text-white text-center p-4">
+            ©Rsu.HTA2025 | ID Pengguna: <span id="user-id">Memuat...</span>
+        </footer>
+    </div>
+    
+    <!-- Script untuk Firebase dan aplikasi -->
+    <script type="module">
+        // Impor modul Firebase yang dibutuhkan
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, onSnapshot, collection, query, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables provided by the canvas environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '';
+
+        let db;
+        let auth;
+        let userId = null;
+
+        // Fungsi untuk mengonversi Base64 menjadi ArrayBuffer
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        // Fungsi untuk mengonversi PCM ke format WAV
+        function pcmToWav(pcmData, sampleRate) {
+            const dataLength = pcmData.length * 2;
+            const buffer = new ArrayBuffer(44 + dataLength);
+            const view = new DataView(buffer);
+            let offset = 0;
+
+            // RIFF chunk descriptor
+            writeString(view, offset, 'RIFF'); offset += 4;
+            view.setUint32(offset, 36 + dataLength, true); offset += 4;
+            writeString(view, offset, 'WAVE'); offset += 4;
+
+            // FMT sub-chunk
+            writeString(view, offset, 'fmt '); offset += 4;
+            view.setUint32(offset, 16, true); offset += 4;
+            view.setUint16(offset, 1, true); offset += 2;
+            view.setUint16(offset, 1, true); offset += 2;
+            view.setUint32(offset, sampleRate, true); offset += 4;
+            view.setUint32(offset, sampleRate * 2, true); offset += 4;
+            view.setUint16(offset, 2, true); offset += 2;
+            view.setUint16(offset, 16, true); offset += 2;
+
+            // DATA sub-chunk
+            writeString(view, offset, 'data'); offset += 4;
+            view.setUint32(offset, dataLength, true); offset += 4;
+            
+            // Write PCM data
+            for (let i = 0; i < pcmData.length; i++, offset += 2) {
+                view.setInt16(offset, pcmData[i], true);
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        // --- Inisialisasi Aplikasi ---
+        window.addEventListener('load', async () => {
+            // Inisialisasi Firebase
+            if (Object.keys(firebaseConfig).length === 0) {
+                console.error("Firebase config is missing.");
+                return;
+            }
+            
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            // Autentikasi pengguna
+            try {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Error during authentication:", error);
+            }
+
+            // Atur listener saat status autentikasi berubah
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userId = user.uid;
+                    document.getElementById('user-id').textContent = userId;
+                    listenForSchedules();
+                } else {
+                    userId = null;
+                    document.getElementById('user-id').textContent = 'Tidak Dikenal';
+                }
+            });
+
+            // Tambahkan event listener untuk formulir
+            document.getElementById('schedule-form').addEventListener('submit', handleFormSubmit);
+        });
+
+        // Fungsi untuk menangani pengiriman formulir
+        const handleFormSubmit = async (e) => {
+            e.preventDefault();
+            if (!db || !userId) {
+                alert("Aplikasi sedang memuat, silakan coba lagi.");
+                return;
+            }
+
+            const nama = document.getElementById('nama').value;
+            const ruangan = document.getElementById('ruangan').value;
+            const waktuMulai = document.getElementById('waktu-mulai').value;
+            const waktuSelesai = document.getElementById('waktu-selesai').value;
+
+            if (new Date(waktuSelesai) <= new Date(waktuMulai)) {
+                alert("Waktu selesai harus lebih lambat dari waktu mulai.");
+                return;
+            }
+
+            const newSchedule = {
+                nama,
+                ruangan,
+                waktuMulai,
+                waktuSelesai,
+                createdAt: new Date().toISOString(),
+                userId,
+            };
+
+            try {
+                const schedulesCollection = collection(db, `artifacts/${appId}/public/data/schedules`);
+                await addDoc(schedulesCollection, newSchedule);
+                
+                // Kosongkan formulir setelah berhasil
+                document.getElementById('nama').value = '';
+                document.getElementById('waktu-mulai').value = '';
+                document.getElementById('waktu-selesai').value = '';
+
+            } catch (error) {
+                console.error("Error adding schedule:", error);
+                alert("Gagal menambahkan jadwal. Silakan coba lagi.");
+            }
+        };
+
+        // Fungsi untuk mendengarkan perubahan jadwal secara real-time
+        const listenForSchedules = () => {
+            const schedulesCollection = collection(db, `artifacts/${appId}/public/data/schedules`);
+            const q = query(schedulesCollection);
+            const scheduleListElement = document.getElementById('schedule-list');
+
+            onSnapshot(q, (querySnapshot) => {
+                let schedules = [];
+                querySnapshot.forEach((doc) => {
+                    schedules.push({ ...doc.data(), id: doc.id });
+                });
+                
+                schedules.sort((a, b) => new Date(a.waktuMulai) - new Date(b.waktuMulai));
+                
+                // Perbarui tampilan jadwal
+                scheduleListElement.innerHTML = '';
+                if (schedules.length === 0) {
+                    scheduleListElement.innerHTML = '<p class="text-gray-400 text-center">Belum ada jadwal yang akan datang.</p>';
+                } else {
+                    schedules.forEach(schedule => {
+                        const scheduleDiv = document.createElement('div');
+                        scheduleDiv.className = 'bg-gray-700 p-4 rounded-md shadow-sm';
+                        scheduleDiv.innerHTML = `
+                            <h3 class="font-bold text-lg mb-1">${schedule.ruangan}</h3>
+                            <p class="text-sm"><strong>Pengguna:</strong> ${schedule.nama}</p>
+                            <p class="text-sm"><strong>Mulai:</strong> ${formatDate(schedule.waktuMulai)}</p>
+                            <p class="text-sm"><strong>Selesai:</strong> ${formatDate(schedule.waktuSelesai)}</p>
+                        `;
+                        scheduleListElement.appendChild(scheduleDiv);
+                    });
+                }
+            }, (error) => {
+                console.error("Error fetching schedules:", error);
+            });
+        };
+
+        // Fungsi pembantu untuk memformat tanggal dan waktu
+        function formatDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return date.toLocaleDateString('id-ID', options);
+        }
+    </script>
+</body>
+</html>
